@@ -57,11 +57,66 @@
   var RECENCY_MS = 45 * 60 * 1000;
   var qv = '';
   try { qv = (new URLSearchParams(window.location.search).get('qv') || '').toLowerCase(); } catch (e) {}
-  var uid;
+function gbUidResolveAndStore(allowMint) {
+  function isUuid(v) {
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || '').trim());
+  }
+  function readCookie(n) {
+    var m = (document.cookie || '').match(new RegExp('(?:^|; )' + n + '=([^;]*)'));
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+  function parentDomain() {
+    var h = '';
+    try { h = String(window.location.hostname || '').toLowerCase(); } catch (e) { h = ''; }
+    if (h === 'tinypumper.com' || (h.length > 15 && h.slice(-15) === '.tinypumper.com')) return '.tinypumper.com';
+    if (h === 'greasebook.com' || (h.length > 15 && h.slice(-15) === '.greasebook.com')) return '.greasebook.com';
+    return '';
+  }
+  var fromUrl = false;
+  var uid = '';
   try {
-    uid = localStorage.getItem('gb_uid');
-    if (!uid) { uid = uuidv4(); localStorage.setItem('gb_uid', uid); }
-  } catch (e) { uid = uuidv4(); }
+    var q = String(new URLSearchParams(window.location.search).get('gb_uid') || '').trim();
+    if (isUuid(q)) { uid = q; fromUrl = true; }
+  } catch (e) {}
+  if (!uid) {
+    try {
+      var c = String(readCookie('gb_uid') || '').trim();
+      if (isUuid(c)) uid = c;
+    } catch (e) {}
+  }
+  if (!uid) {
+    try {
+      var ls = String(localStorage.getItem('gb_uid') || '').trim();
+      if (isUuid(ls)) uid = ls;
+    } catch (e) {}
+  }
+  if (!uid && allowMint) {
+    try {
+      if (window.crypto && crypto.randomUUID) uid = crypto.randomUUID();
+    } catch (e) { uid = ''; }
+    if (!uid) {
+      uid = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (ch) {
+        var r = Math.random() * 16 | 0;
+        var n = ch === 'x' ? r : (r & 0x3 | 0x8);
+        return n.toString(16);
+      });
+    }
+  }
+  if (!uid) return '';
+  var existing = '';
+  try { existing = String(readCookie('gb_uid') || '').trim(); } catch (e) { existing = ''; }
+  if (isUuid(existing) && existing !== uid && !fromUrl) uid = existing;
+  try { localStorage.setItem('gb_uid', uid); } catch (e) {}
+  try {
+    var exp = new Date(Date.now() + 90 * 86400000).toUTCString();
+    var parts = 'gb_uid=' + encodeURIComponent(uid) + ';expires=' + exp + ';path=/;SameSite=Lax;Secure';
+    var d = parentDomain();
+    if (d) parts += ';domain=' + d;
+    document.cookie = parts;
+  } catch (e) {}
+  return uid;
+}
+  var uid = gbUidResolveAndStore(true);
   window.__gbUid = uid;
   var arm, layout;
   if (qv === 'b') { arm = 'b_forced'; layout = 'b'; }
@@ -434,19 +489,66 @@ html.quiz-pop .quiz-card iframe{height:100% !important;min-height:100% !importan
     return (p.length >= 4) ? (p[2] + '.' + p[3]) : '';
   }
 
-  var gb_uid = window.__gbUid;
-  if (!gb_uid) {
-    function uuidv4() {
-      if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
-      return ([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g, function(c){
-        return (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c/4)).toString(16);
+function gbUidResolveAndStore(allowMint) {
+  function isUuid(v) {
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || '').trim());
+  }
+  function readCookie(n) {
+    var m = (document.cookie || '').match(new RegExp('(?:^|; )' + n + '=([^;]*)'));
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+  function parentDomain() {
+    var h = '';
+    try { h = String(window.location.hostname || '').toLowerCase(); } catch (e) { h = ''; }
+    if (h === 'tinypumper.com' || (h.length > 15 && h.slice(-15) === '.tinypumper.com')) return '.tinypumper.com';
+    if (h === 'greasebook.com' || (h.length > 15 && h.slice(-15) === '.greasebook.com')) return '.greasebook.com';
+    return '';
+  }
+  var fromUrl = false;
+  var uid = '';
+  try {
+    var q = String(new URLSearchParams(window.location.search).get('gb_uid') || '').trim();
+    if (isUuid(q)) { uid = q; fromUrl = true; }
+  } catch (e) {}
+  if (!uid) {
+    try {
+      var c = String(readCookie('gb_uid') || '').trim();
+      if (isUuid(c)) uid = c;
+    } catch (e) {}
+  }
+  if (!uid) {
+    try {
+      var ls = String(localStorage.getItem('gb_uid') || '').trim();
+      if (isUuid(ls)) uid = ls;
+    } catch (e) {}
+  }
+  if (!uid && allowMint) {
+    try {
+      if (window.crypto && crypto.randomUUID) uid = crypto.randomUUID();
+    } catch (e) { uid = ''; }
+    if (!uid) {
+      uid = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (ch) {
+        var r = Math.random() * 16 | 0;
+        var n = ch === 'x' ? r : (r & 0x3 | 0x8);
+        return n.toString(16);
       });
     }
-    try {
-      gb_uid = localStorage.getItem('gb_uid');
-      if (!gb_uid) { gb_uid = uuidv4(); localStorage.setItem('gb_uid', gb_uid); }
-    } catch (e) { gb_uid = uuidv4(); }
   }
+  if (!uid) return '';
+  var existing = '';
+  try { existing = String(readCookie('gb_uid') || '').trim(); } catch (e) { existing = ''; }
+  if (isUuid(existing) && existing !== uid && !fromUrl) uid = existing;
+  try { localStorage.setItem('gb_uid', uid); } catch (e) {}
+  try {
+    var exp = new Date(Date.now() + 90 * 86400000).toUTCString();
+    var parts = 'gb_uid=' + encodeURIComponent(uid) + ';expires=' + exp + ';path=/;SameSite=Lax;Secure';
+    var d = parentDomain();
+    if (d) parts += ';domain=' + d;
+    document.cookie = parts;
+  } catch (e) {}
+  return uid;
+}
+  var gb_uid = window.__gbUid || gbUidResolveAndStore(true);
 
   var hidden = { gb_uid: gb_uid };
   if (window.__quizVariant) hidden.quiz_variant = window.__quizVariant;

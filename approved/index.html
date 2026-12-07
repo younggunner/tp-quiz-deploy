@@ -809,7 +809,66 @@ a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
     var qc = JSON.parse(localStorage.getItem('quiz_click') || 'null');
     var clickId = gclid ? ['gclid', gclid] : (msclkid ? ['msclkid', msclkid] : (fbclid ? ['fbclid', fbclid] : null));
     if (!clickAtMs && qc && clickId && qc.k === clickId[0] && qc.v === clickId[1]) clickAtMs = parseClickAtMs(String(qc.t));
-    gbUid = localStorage.getItem('gb_uid') || '';
+function gbUidResolveAndStore(allowMint) {
+  function isUuid(v) {
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || '').trim());
+  }
+  function readCookie(n) {
+    var m = (document.cookie || '').match(new RegExp('(?:^|; )' + n + '=([^;]*)'));
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+  function parentDomain() {
+    var h = '';
+    try { h = String(window.location.hostname || '').toLowerCase(); } catch (e) { h = ''; }
+    if (h === 'tinypumper.com' || (h.length > 15 && h.slice(-15) === '.tinypumper.com')) return '.tinypumper.com';
+    if (h === 'greasebook.com' || (h.length > 15 && h.slice(-15) === '.greasebook.com')) return '.greasebook.com';
+    return '';
+  }
+  var fromUrl = false;
+  var uid = '';
+  try {
+    var q = String(new URLSearchParams(window.location.search).get('gb_uid') || '').trim();
+    if (isUuid(q)) { uid = q; fromUrl = true; }
+  } catch (e) {}
+  if (!uid) {
+    try {
+      var c = String(readCookie('gb_uid') || '').trim();
+      if (isUuid(c)) uid = c;
+    } catch (e) {}
+  }
+  if (!uid) {
+    try {
+      var ls = String(localStorage.getItem('gb_uid') || '').trim();
+      if (isUuid(ls)) uid = ls;
+    } catch (e) {}
+  }
+  if (!uid && allowMint) {
+    try {
+      if (window.crypto && crypto.randomUUID) uid = crypto.randomUUID();
+    } catch (e) { uid = ''; }
+    if (!uid) {
+      uid = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (ch) {
+        var r = Math.random() * 16 | 0;
+        var n = ch === 'x' ? r : (r & 0x3 | 0x8);
+        return n.toString(16);
+      });
+    }
+  }
+  if (!uid) return '';
+  var existing = '';
+  try { existing = String(readCookie('gb_uid') || '').trim(); } catch (e) { existing = ''; }
+  if (isUuid(existing) && existing !== uid && !fromUrl) uid = existing;
+  try { localStorage.setItem('gb_uid', uid); } catch (e) {}
+  try {
+    var exp = new Date(Date.now() + 90 * 86400000).toUTCString();
+    var parts = 'gb_uid=' + encodeURIComponent(uid) + ';expires=' + exp + ';path=/;SameSite=Lax;Secure';
+    var d = parentDomain();
+    if (d) parts += ';domain=' + d;
+    document.cookie = parts;
+  } catch (e) {}
+  return uid;
+}
+    gbUid = gbUidResolveAndStore(false);
     if (!/^[a-f0-9-]{36}$/.test(gbUid)) gbUid = '';
   } catch (_) {}
 
